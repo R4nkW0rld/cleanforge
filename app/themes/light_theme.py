@@ -1,10 +1,5 @@
-"""Light theme placeholder."""
+"""Light theme stylesheet generated from the design tokens."""
+from app.themes.styles import build_stylesheet
+from app.themes.tokens import LIGHT
 
-LIGHT_STYLESHEET = """
-QWidget {
-    background-color: #FFFFFF;
-    color: #000000;
-    font-family: 'Segoe UI', 'SF Pro Display', 'Inter', 'Roboto', sans-serif;
-    font-size: 13px;
-}
-"""
+LIGHT_STYLESHEET = build_stylesheet(LIGHT)

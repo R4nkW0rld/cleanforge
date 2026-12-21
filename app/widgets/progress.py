@@ -1,144 +1,240 @@
-"""Animated progress widgets."""
-import math
-from PySide6.QtWidgets import QWidget, QLabel, QVBoxLayout
-from PySide6.QtCore import Qt, QTimer, QPropertyAnimation, QEasingCurve, Property
+"""Animated progress and activity widgets."""
+from PySide6.QtCore import QEasingCurve, QPropertyAnimation, QRectF, Property, Qt
 from PySide6.QtGui import (
-    QPainter, QColor, QPen, QLinearGradient, QBrush, QFont,
-    QRadialGradient
+    QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen,
 )
+from PySide6.QtWidgets import QWidget
+
+from app.themes.tokens import parse_color, theme_bus
 
 
 class CircularProgress(QWidget):
-    def __init__(self, parent=None, size: int = 160, line_width: int = 10,
+    def __init__(self, parent=None, size: int = 160, line_width: int = 12,
                  value: int = 0, max_value: int = 100,
-                 color1: str = "#7C4DFF", color2: str = "#448AFF"):
+                 color1: str | None = None, color2: str | None = None):
         super().__init__(parent)
         self.setFixedSize(size, size)
-        self._value = value
+        self._value = float(value)
         self._max_value = max_value
-        self._color1 = QColor(color1)
-        self._color2 = QColor(color2)
-        self._animation_progress = 0.0
+        self._line_width = line_width
+        self._color1 = color1
+        self._color2 = color2
+        self._label_text: str | None = None
+        self._caption = ""
         self._anim = None
+        theme_bus.changed.connect(self._on_theme_changed)
 
-        self._label = QLabel(self)
-        self._label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._label.setFont(QFont("Segoe UI", size // 5, QFont.Weight.Bold))
-        self._label.setStyleSheet("background: transparent; color: #FFFFFF;")
+    def _on_theme_changed(self, _name: str):
+        self.update()
 
-    def get_value(self):
-        return self._animation_progress
+    def get_value(self) -> float:
+        return self._value
 
-    def set_value(self, val):
-        self._animation_progress = val
+    def set_value(self, value: float):
+        self._value = float(value)
         self.update()
 
     value_prop = Property(float, get_value, set_value)
 
-    def set_value_animated(self, value: int, duration: int = 1200):
+    def set_value_animated(self, value: int, duration: int = 900):
         self._anim = QPropertyAnimation(self, b"value_prop")
         self._anim.setDuration(duration)
-        self._anim.setStartValue(self._animation_progress)
+        self._anim.setStartValue(float(self._value))
         self._anim.setEndValue(float(value))
         self._anim.setEasingCurve(QEasingCurve.Type.OutCubic)
         self._anim.start()
         self._target_value = value
 
+    def set_label_text(self, text: str):
+        self._label_text = text
+        self.update()
+
+    def set_caption(self, text: str):
+        self._caption = text
+        self.update()
+
     def paintEvent(self, event):
         painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
 
         w, h = self.width(), self.height()
-        margin = 5
-        pen_width = 10
-        size = min(w, h) - 2 * margin
-        rect_x = (w - size) / 2
-        rect_y = (h - size) / 2
+        pen_width = max(4.0, float(self._line_width))
+        margin = pen_width / 2 + 3
+        rect = QRectF(margin, margin, w - 2 * margin, h - 2 * margin)
 
-        from PySide6.QtCore import QRectF
-        rect = QRectF(rect_x + pen_width / 2, rect_y + pen_width / 2,
-                       size - pen_width, size - pen_width)
-
-        bg_pen = QPen(QColor(30, 34, 51), pen_width, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
-        painter.setPen(bg_pen)
+        track_color = parse_color(theme_bus.color("track"))
+        track_pen = QPen(track_color, pen_width, Qt.PenStyle.SolidLine,
+                         Qt.PenCapStyle.RoundCap)
+        painter.setPen(track_pen)
         painter.drawArc(rect, 0, 360 * 16)
 
-        progress = self._animation_progress / self._max_value if self._max_value else 0
-        angle = int(360 * 16 * progress)
-
+        ratio = 0.0
+        if self._max_value:
+            ratio = max(0.0, min(1.0, self._value / self._max_value))
+        angle = int(360 * 16 * ratio)
         if angle > 0:
-            grad = QLinearGradient(0, 0, w, h)
-            grad.setColorAt(0, self._color1)
-            grad.setColorAt(1, self._color2)
-            progress_pen = QPen(QBrush(grad), pen_width, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
+            c1 = parse_color(self._color1 or theme_bus.color("gradient_start"))
+            c2 = parse_color(self._color2 or theme_bus.color("gradient_end"))
+            gradient = QLinearGradient(0, 0, w, h)
+            gradient.setColorAt(0, c1)
+            gradient.setColorAt(1, c2)
+            progress_pen = QPen(QPen(gradient, pen_width, Qt.PenStyle.SolidLine,
+                                     Qt.PenCapStyle.RoundCap))
             painter.setPen(progress_pen)
             painter.drawArc(rect, 90 * 16, -angle)
 
-        painter.end()
+        main_text = (self._label_text if self._label_text is not None
+                     else str(int(round(self._value))))
+        font = QFont(self.font())
+        font.setWeight(QFont.Weight.Bold)
+        font.setPixelSize(max(12, int(w * 0.19)))
+        painter.setFont(font)
+        painter.setPen(parse_color(theme_bus.color("text")))
 
-    def set_label_text(self, text: str):
-        self._label.setText(text)
-        self._label.adjustSize()
-        self._label.move(
-            (self.width() - self._label.width()) // 2,
-            (self.height() - self._label.height()) // 2,
-        )
+        if self._caption:
+            main_rect = QRectF(0, h * 0.29, w, h * 0.28)
+            painter.drawText(main_rect, Qt.AlignmentFlag.AlignCenter, main_text)
+            caption_font = QFont(self.font())
+            caption_font.setWeight(QFont.Weight.DemiBold)
+            caption_font.setPixelSize(max(9, int(w * 0.068)))
+            caption_font.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 0.8)
+            painter.setFont(caption_font)
+            painter.setPen(parse_color(theme_bus.color("text_muted")))
+            caption_rect = QRectF(0, h * 0.55, w, h * 0.14)
+            painter.drawText(caption_rect, Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop,
+                             self._caption.upper())
+        else:
+            painter.drawText(QRectF(0, 0, w, h), Qt.AlignmentFlag.AlignCenter, main_text)
+        painter.end()
 
 
 class AnimatedProgress(QWidget):
-    def __init__(self, parent=None, height: int = 8, color1: str = "#7C4DFF",
-                 color2: str = "#448AFF"):
+    def __init__(self, parent=None, height: int = 6, color1: str | None = None,
+                 color2: str | None = None):
         super().__init__(parent)
         self.setFixedHeight(height)
+        self.setMinimumWidth(40)
         self._progress = 0.0
+        self._color1 = color1
+        self._color2 = color2
         self._anim = None
-        self._color1 = QColor(color1)
-        self._color2 = QColor(color2)
+        theme_bus.changed.connect(self._on_theme_changed)
 
-    def set_progress(self, value: float, animate: bool = True, duration: int = 800):
-        if animate and self._anim is None:
+    def _on_theme_changed(self, _name: str):
+        self.update()
+
+    def set_progress(self, value: float, animate: bool = True, duration: int = 600):
+        value = max(0.0, min(100.0, float(value)))
+        if animate:
+            if self._anim is not None:
+                self._anim.stop()
             self._anim = QPropertyAnimation(self, b"progress_val")
             self._anim.setDuration(duration)
-            self._anim.setStartValue(self._progress)
+            self._anim.setStartValue(float(self._progress))
             self._anim.setEndValue(value)
             self._anim.setEasingCurve(QEasingCurve.Type.OutCubic)
-            self._anim.finished.connect(lambda: setattr(self, '_anim', None))
+            self._anim.finished.connect(self._on_anim_finished)
             self._anim.start()
         else:
             self._progress = value
             self.update()
 
-    def get_progress(self):
+    def _on_anim_finished(self):
+        self._anim = None
+
+    def get_progress(self) -> float:
         return self._progress
 
-    def set_progress_val(self, val):
-        self._progress = val
+    def set_progress_val(self, val: float):
+        self._progress = float(val)
         self.update()
 
     progress_val = Property(float, get_progress, set_progress_val)
 
     def paintEvent(self, event):
         painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         w, h = self.width(), self.height()
-        r = h // 2
+        r = h / 2
 
-        from PySide6.QtCore import QRectF
-        bg = QPen(QColor(30, 34, 51), 0)
-        painter.setPen(bg)
-        painter.setBrush(QColor(30, 34, 51))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(parse_color(theme_bus.color("track")))
         painter.drawRoundedRect(QRectF(0, 0, w, h), r, r)
 
-        fill_w = w * min(self._progress / 100.0, 1.0)
-        if fill_w > 0:
-            grad = QLinearGradient(0, 0, fill_w, 0)
-            grad.setColorAt(0, self._color1)
-            grad.setColorAt(1, self._color2)
-            painter.setBrush(QBrush(grad))
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.drawRoundedRect(QRectF(0, 0, fill_w, h), r, r)
+        fill_w = w * max(0.0, min(1.0, self._progress / 100.0))
+        if fill_w > 0.5:
+            c1 = parse_color(self._color1 or theme_bus.color("gradient_start"))
+            c2 = parse_color(self._color2 or theme_bus.color("gradient_end"))
+            gradient = QLinearGradient(0, 0, max(fill_w, 1.0), 0)
+            gradient.setColorAt(0, c1)
+            gradient.setColorAt(1, c2)
+            painter.setBrush(gradient)
+            painter.drawRoundedRect(QRectF(0, 0, max(fill_w, h), h), r, r)
+        painter.end()
 
+
+class Sparkline(QWidget):
+    """Compact activity chart for metric cards."""
+
+    def __init__(self, parent=None, height: int = 26):
+        super().__init__(parent)
+        self.setFixedHeight(height)
+        self.setMinimumWidth(60)
+        self._values: list[float] = []
+        theme_bus.changed.connect(self._on_theme_changed)
+
+    def _on_theme_changed(self, _name: str):
+        self.update()
+
+    def set_values(self, values: list[float]):
+        self._values = list(values)[-40:]
+        self.update()
+
+    def paintEvent(self, event):
+        if len(self._values) < 2:
+            return
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        w, h = self.width(), self.height()
+        pad = 2.0
+        values = self._values
+        lo, hi = min(values), max(values)
+        if hi - lo < 1e-6:
+            hi = lo + 1.0
+        step = (w - 2 * pad) / (len(values) - 1)
+        points = []
+        for i, val in enumerate(values):
+            x = pad + i * step
+            y = h - pad - (val - lo) / (hi - lo) * (h - 2 * pad)
+            points.append((x, y))
+
+        line = QPainterPath()
+        line.moveTo(*points[0])
+        for p in points[1:]:
+            line.lineTo(*p)
+
+        fill = QPainterPath(line)
+        fill.lineTo(points[-1][0], h)
+        fill.lineTo(points[0][0], h)
+        fill.closeSubpath()
+
+        c1 = parse_color(theme_bus.color("accent"))
+        c1.setAlpha(48)
+        c2 = parse_color(theme_bus.color("accent2"))
+        c2.setAlpha(0)
+        gradient = QLinearGradient(0, 0, 0, h)
+        gradient.setColorAt(0, c1)
+        gradient.setColorAt(1, c2)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(gradient)
+        painter.drawPath(fill)
+
+        pen_color = parse_color(theme_bus.color("accent_text"))
+        pen = QPen(pen_color, 1.6, Qt.PenStyle.SolidLine,
+                   Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
+        painter.setPen(pen)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawPath(line)
         painter.end()
 
 

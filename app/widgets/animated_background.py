@@ -1,74 +1,59 @@
-"""Animated background widget with floating particles."""
-import random
+"""Calm ambient gradient background (replaces the old particle animation)."""
+from PySide6.QtCore import QPointF, Qt
+from PySide6.QtGui import QColor, QLinearGradient, QPainter, QRadialGradient
 from PySide6.QtWidgets import QWidget
-from PySide6.QtCore import Qt, QTimer, QPointF
-from PySide6.QtGui import QPainter, QColor, QRadialGradient, QBrush
+
+from app.themes.tokens import parse_color, theme_bus
 
 
-class Particle:
-    def __init__(self, w: int, h: int):
-        self.x = random.uniform(0, w)
-        self.y = random.uniform(0, h)
-        self.vx = random.uniform(-0.2, 0.2)
-        self.vy = random.uniform(-0.15, 0.15)
-        self.radius = random.uniform(1, 3)
-        self.alpha = random.uniform(0.05, 0.15)
-        self.color = random.choice([
-            QColor(124, 77, 255),
-            QColor(68, 138, 255),
-            QColor(0, 229, 255),
-        ])
-
-    def update(self, w: int, h: int):
-        self.x += self.vx
-        self.y += self.vy
-        if self.x < 0:
-            self.x = w
-        elif self.x > w:
-            self.x = 0
-        if self.y < 0:
-            self.y = h
-        elif self.y > h:
-            self.y = 0
-
-
-class AnimatedBackground(QWidget):
-    def __init__(self, parent=None, particle_count: int = 40):
+class AmbientBackground(QWidget):
+    def __init__(self, parent=None):
         super().__init__(parent)
-        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-        self.setStyleSheet("background: transparent;")
-        self._particles = []
-        self._particle_count = particle_count
-        self._timer = QTimer(self)
-        self._timer.timeout.connect(self._update_and_paint)
-        self._initialized = False
+        self.setObjectName("ambient")
+        self.setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent, True)
+        theme_bus.changed.connect(self._on_theme_changed)
 
-    def resizeEvent(self, event):
-        super().resizeEvent(event)
-        if not self._initialized:
-            w, h = self.width(), self.height()
-            self._particles = [Particle(w, h) for _ in range(self._particle_count)]
-            self._initialized = True
-        self._timer.start(33)
-
-    def _update_and_paint(self):
-        w, h = self.width(), self.height()
-        for p in self._particles:
-            p.update(w, h)
+    def _on_theme_changed(self, _name: str):
         self.update()
 
     def paintEvent(self, event):
         painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        w, h = self.width(), self.height()
+        rect = self.rect()
 
-        for p in self._particles:
-            c = QColor(p.color)
-            c.setAlphaF(p.alpha)
-            grad = QRadialGradient(QPointF(p.x, p.y), p.radius * 4)
-            grad.setColorAt(0, c)
-            grad.setColorAt(1, QColor(0, 0, 0, 0))
-            painter.setBrush(QBrush(grad))
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.drawEllipse(QPointF(p.x, p.y), p.radius * 4, p.radius * 4)
+        base = parse_color(theme_bus.color("bg"))
+        painter.fillRect(rect, base)
 
+        c1 = parse_color(theme_bus.color("bg_glow_1"))
+        if c1.alpha() > 0:
+            radius = max(w, h) * 0.72
+            grad1 = QRadialGradient(QPointF(w * 0.22, 0), radius)
+            grad1.setColorAt(0.0, c1)
+            transparent1 = QColor(c1)
+            transparent1.setAlpha(0)
+            grad1.setColorAt(1.0, transparent1)
+            painter.fillRect(rect, grad1)
+
+        c2 = parse_color(theme_bus.color("bg_glow_2"))
+        if c2.alpha() > 0:
+            radius = max(w, h) * 0.58
+            grad2 = QRadialGradient(QPointF(w * 0.96, h * 0.08), radius)
+            grad2.setColorAt(0.0, c2)
+            transparent2 = QColor(c2)
+            transparent2.setAlpha(0)
+            grad2.setColorAt(1.0, transparent2)
+            painter.fillRect(rect, grad2)
+
+        # A faint vertical wash keeps the canvas from feeling flat.
+        wash = QLinearGradient(0, 0, 0, h)
+        wash.setColorAt(0.0, QColor(255, 255, 255, 4))
+        wash.setColorAt(0.4, QColor(255, 255, 255, 0))
+        painter.fillRect(rect, wash)
         painter.end()
+
+
+# Backward-compatible name used by older imports.
+class AnimatedBackground(AmbientBackground):
+    def __init__(self, parent=None, particle_count: int = 0):
+        super().__init__(parent)

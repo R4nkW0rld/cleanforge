@@ -1,155 +1,163 @@
-"""Modern card widgets for dashboard and features."""
-from PySide6.QtWidgets import (
-    QFrame, QVBoxLayout, QHBoxLayout, QLabel, QWidget, QGraphicsDropShadowEffect
-)
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QFont
+"""Card widgets for CleanForge surfaces."""
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout
+
+from app.widgets.buttons import AppButton
+from app.widgets.icons import Icon, IconTile
+from app.widgets.progress import AnimatedProgress, Sparkline
 
 
 class CardBase(QFrame):
-    def __init__(self, parent=None, card_id: str = "card"):
+    clicked = Signal()
+
+    def __init__(self, parent=None, card_id: str = "card", interactive: bool = False):
         super().__init__(parent)
-        self.setObjectName(card_id)
-        self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._hover_scale = 1.0
+        self._interactive = interactive
+        self.setObjectName("interactiveCard" if interactive else card_id)
+        if interactive:
+            self.setCursor(Qt.CursorShape.PointingHandCursor)
+            self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
 
-    def enterEvent(self, event):
-        self._animate_border(True)
+    def mouseReleaseEvent(self, event):
+        if (self._interactive and event.button() == Qt.MouseButton.LeftButton
+                and self.rect().contains(event.position().toPoint())):
+            self.clicked.emit()
+            event.accept()
+            return
+        super().mouseReleaseEvent(event)
 
-    def leaveEvent(self, event):
-        self._animate_border(False)
 
-    def _animate_border(self, hover: bool):
-        pass
+class Card(CardBase):
+    def __init__(self, parent=None, interactive: bool = False,
+                 margins: tuple[int, int, int, int] = (20, 18, 20, 18),
+                 spacing: int = 12, card_id: str = "card"):
+        super().__init__(parent, card_id, interactive)
+        self.body = QVBoxLayout(self)
+        self.body.setContentsMargins(*margins)
+        self.body.setSpacing(spacing)
 
 
-class MetricCard(CardBase):
+class MetricCard(Card):
     def __init__(self, title: str, value: str, subtitle: str = "",
-                 icon_text: str = "", accent_color: str = "#7C4DFF", parent=None):
-        super().__init__(parent, "card")
-        self.setMinimumSize(200, 140)
-        self.setMaximumHeight(180)
-
-        layout = QVBoxLayout(self)
-        layout.setSpacing(8)
-        layout.setContentsMargins(20, 18, 20, 18)
+                 icon_name: str = "activity", accent: str = "accent",
+                 show_progress: bool = False, show_sparkline: bool = False,
+                 parent=None):
+        super().__init__(parent, margins=(18, 16, 18, 16), spacing=8)
+        self.setMinimumHeight(142 if (show_progress or show_sparkline) else 128)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        self._show_progress = show_progress
+        self._show_sparkline = show_sparkline
+        self._progress = None
+        self._sparkline = None
 
         top_row = QHBoxLayout()
-        if icon_text:
-            icon_label = QLabel(icon_text)
-            icon_label.setObjectName("accentText")
-            icon_label.setFont(QFont("Segoe UI Emoji", 20))
-            icon_label.setFixedSize(40, 40)
-            icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            top_row.addWidget(icon_label)
-
-        top_row.addStretch()
-
-        self._title_label = QLabel(title)
+        top_row.setContentsMargins(0, 0, 0, 0)
+        top_row.setSpacing(10)
+        self._tile = IconTile(icon_name, role=accent, size=36, icon_size=18)
+        top_row.addWidget(self._tile)
+        top_row.addStretch(1)
+        self._title_label = QLabel(title.upper())
         self._title_label.setObjectName("metricLabel")
-        top_row.addWidget(self._title_label)
-        layout.addLayout(top_row)
+        top_row.addWidget(self._title_label, 0, Qt.AlignmentFlag.AlignVCenter)
+        self.body.addLayout(top_row)
 
         self._value_label = QLabel(value)
         self._value_label.setObjectName("metricValue")
-        self._value_label.setFont(QFont("Segoe UI", 28, QFont.Weight.Bold))
-        layout.addWidget(self._value_label)
+        self.body.addWidget(self._value_label)
 
-        if subtitle:
-            self._subtitle_label = QLabel(subtitle)
-            self._subtitle_label.setObjectName("subtitle")
-            layout.addWidget(self._subtitle_label)
+        self._subtitle_label = QLabel(subtitle)
+        self._subtitle_label.setObjectName("metricSubtitle")
+        self._subtitle_label.setWordWrap(True)
+        self._subtitle_label.setVisible(bool(subtitle))
+        self.body.addWidget(self._subtitle_label)
 
-        self._accent_color = accent_color
+        self.body.addStretch(1)
+
+        if show_progress:
+            self._progress = AnimatedProgress(height=5)
+            self.body.addWidget(self._progress)
+        if show_sparkline:
+            self._sparkline = Sparkline(height=24)
+            self.body.addWidget(self._sparkline)
+
+    def value_text(self) -> str:
+        return self._value_label.text()
+
+    def subtitle_text(self) -> str:
+        return self._subtitle_label.text()
 
     def set_value(self, value: str):
         self._value_label.setText(value)
 
     def set_subtitle(self, text: str):
-        if hasattr(self, '_subtitle_label'):
-            self._subtitle_label.setText(text)
+        self._subtitle_label.setText(text)
+        self._subtitle_label.setVisible(bool(text))
+
+    def set_progress(self, value: float, animate: bool = False):
+        if self._progress is not None:
+            self._progress.set_progress(value, animate=animate)
+
+    def progress_value(self) -> float:
+        return self._progress.get_progress() if self._progress is not None else 0.0
+
+    def set_history(self, values: list[float]):
+        if self._sparkline is not None:
+            self._sparkline.set_values(values)
 
 
-class FeatureCard(CardBase):
-    def __init__(self, title: str, description: str, icon_text: str = "",
-                 accent_color: str = "#7C4DFF", parent=None):
-        super().__init__(parent, "card")
-        self.setMinimumSize(280, 160)
-        self.setMaximumHeight(200)
+class FeatureCard(Card):
+    def __init__(self, title: str, description: str, icon_name: str = "sparkles",
+                 accent: str = "accent", parent=None):
+        super().__init__(parent, margins=(20, 18, 20, 18), spacing=10)
+        self.setMinimumHeight(148)
+        top = QHBoxLayout()
+        top.addWidget(IconTile(icon_name, role=accent, size=40, icon_size=20))
+        top.addStretch(1)
+        self.body.addLayout(top)
 
-        layout = QVBoxLayout(self)
-        layout.setSpacing(12)
-        layout.setContentsMargins(24, 20, 24, 20)
+        title_label = QLabel(title)
+        title_label.setObjectName("cardTitle")
+        self.body.addWidget(title_label)
 
-        header = QHBoxLayout()
-        if icon_text:
-            icon = QLabel(icon_text)
-            icon.setFont(QFont("Segoe UI Emoji", 24))
-            icon.setFixedSize(48, 48)
-            icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            icon.setStyleSheet(f"""
-                background: rgba(124, 77, 255, 0.1);
-                border-radius: 12px;
-                color: {accent_color};
-            """)
-            header.addWidget(icon)
-        header.addStretch()
-        layout.addLayout(header)
-
-        self._title = QLabel(title)
-        self._title.setObjectName("sectionTitle")
-        self._title.setFont(QFont("Segoe UI", 15, QFont.Weight.DemiBold))
-        layout.addWidget(self._title)
-
-        self._desc = QLabel(description)
-        self._desc.setObjectName("subtitle")
-        self._desc.setWordWrap(True)
-        layout.addWidget(self._desc)
-
-        layout.addStretch()
-        self._accent_color = accent_color
+        desc_label = QLabel(description)
+        desc_label.setObjectName("cardSubtitle")
+        desc_label.setWordWrap(True)
+        self.body.addWidget(desc_label)
+        self.body.addStretch(1)
 
 
-class ActionCard(CardBase):
-    def __init__(self, title: str, description: str, button_text: str = "Go",
-                 icon_text: str = "", accent_color: str = "#7C4DFF",
+class ActionCard(Card):
+    def __init__(self, title: str, description: str, button_text: str = "Open",
+                 icon_name: str = "zap", accent: str = "accent",
                  on_click=None, parent=None):
-        super().__init__(parent, "card")
-        self.setMinimumSize(250, 150)
+        super().__init__(parent, interactive=True, margins=(20, 18, 20, 18), spacing=9)
+        self.setMinimumHeight(172)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        self._on_click = on_click
 
-        layout = QVBoxLayout(self)
-        layout.setSpacing(12)
-        layout.setContentsMargins(24, 20, 24, 20)
+        top = QHBoxLayout()
+        top.setContentsMargins(0, 0, 0, 0)
+        top.addWidget(IconTile(icon_name, role=accent, size=40, icon_size=20))
+        top.addStretch(1)
+        top.addWidget(Icon("arrow_right", 16, role="text_muted"))
+        self.body.addLayout(top)
 
-        header_row = QHBoxLayout()
-        if icon_text:
-            icon = QLabel(icon_text)
-            icon.setFont(QFont("Segoe UI Emoji", 20))
-            icon.setFixedSize(44, 44)
-            icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            icon.setStyleSheet(f"""
-                background: qlineargradient(x1:0,y1:0,x2:1,y2:1,
-                    stop:0 {accent_color}33, stop:1 {accent_color}11);
-                border-radius: 12px;
-            """)
-            header_row.addWidget(icon)
-        header_row.addStretch()
-        layout.addLayout(header_row)
+        title_label = QLabel(title)
+        title_label.setObjectName("cardTitle")
+        self.body.addWidget(title_label)
 
-        title = QLabel(title)
-        title.setObjectName("sectionTitle")
-        title.setFont(QFont("Segoe UI", 15, QFont.Weight.DemiBold))
-        layout.addWidget(title)
+        desc_label = QLabel(description)
+        desc_label.setObjectName("cardSubtitle")
+        desc_label.setWordWrap(True)
+        self.body.addWidget(desc_label)
 
-        desc = QLabel(description)
-        desc.setObjectName("subtitle")
-        desc.setWordWrap(True)
-        layout.addWidget(desc)
+        self.body.addStretch(1)
 
-        from app.widgets.buttons import PillButton
-        btn = PillButton(button_text, accent_color=accent_color)
-        if on_click:
-            btn.clicked.connect(on_click)
-        layout.addWidget(btn)
+        self.button = AppButton(button_text, variant="soft")
+        self.button.clicked.connect(self.trigger)
+        self.body.addWidget(self.button, 0, Qt.AlignmentFlag.AlignLeft)
+        self.clicked.connect(self.trigger)
 
-        layout.addStretch()
+    def trigger(self):
+        if self._on_click is not None:
+            self._on_click()

@@ -1,7 +1,9 @@
-"""Glassmorphism panel widget."""
-from PySide6.QtWidgets import QFrame
+"""Theme-aware glass panel surface (kept for backward compatibility)."""
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QPainter, QColor, QLinearGradient, QBrush, QPen
+from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPen
+from PySide6.QtWidgets import QFrame
+
+from app.themes.tokens import parse_color, theme_bus
 
 
 class GlassPanel(QFrame):
@@ -13,21 +15,27 @@ class GlassPanel(QFrame):
         self._glow_color = glow_color
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setStyleSheet("background: transparent; border: none;")
+        theme_bus.changed.connect(self._on_theme_changed)
+
+    def _on_theme_changed(self, _name: str):
+        self.update()
 
     def paintEvent(self, event):
         painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = self.rect().adjusted(1, 1, -1, -1)
 
+        start = parse_color(theme_bus.color("surface_raised"))
+        end = parse_color(theme_bus.color("surface"))
+        start.setAlphaF(max(0.0, min(1.0, self._opacity)))
+        end.setAlphaF(max(0.0, min(1.0, self._opacity)))
         gradient = QLinearGradient(0, 0, rect.width(), rect.height())
-        gradient.setColorAt(0, QColor(21, 24, 34, int(255 * self._opacity)))
-        gradient.setColorAt(1, QColor(30, 34, 51, int(255 * self._opacity * 0.8)))
-
+        gradient.setColorAt(0.0, start)
+        gradient.setColorAt(1.0, end)
         painter.setBrush(QBrush(gradient))
-        border_color = QColor(self._glow_color)
-        border_color.setAlphaF(self._border_opacity)
-        painter.setPen(QPen(border_color, 1))
-        painter.drawRoundedRect(rect, 20, 20)
 
+        border = parse_color(theme_bus.color("border"))
+        border.setAlphaF(max(0.0, min(1.0, self._border_opacity * 4)))
+        painter.setPen(QPen(border, 1))
+        painter.drawRoundedRect(rect, 16, 16)
         painter.end()

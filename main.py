@@ -6,7 +6,7 @@ from pathlib import Path
 
 from PySide6.QtWidgets import QApplication
 from PySide6.QtCore import Qt, QThread, Signal
-from PySide6.QtGui import QFont
+from PySide6.QtGui import QFont, QFontDatabase
 
 APP_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(APP_DIR))
@@ -51,6 +51,41 @@ def parse_args():
     return parser.parse_args()
 
 
+PREFERRED_FONTS = [
+    "Inter", "SF Pro Display", "Segoe UI", "Adwaita Sans", "Lato", "DejaVu Sans",
+]
+
+
+def resolve_theme(app: QApplication, name: str) -> str:
+    """Resolve a stored theme preference to a concrete theme."""
+    if name in ("dark", "light"):
+        return name
+    if name == "system":
+        try:
+            scheme = str(app.styleHints().colorScheme())
+            if scheme.endswith("Light"):
+                return "light"
+            if scheme.endswith("Dark"):
+                return "dark"
+        except Exception:
+            pass
+    return "dark"
+
+
+def pick_font_family() -> str:
+    """Choose the best available font from the design stack."""
+    if QApplication.instance() is None:
+        return "DejaVu Sans"
+    try:
+        available = set(QFontDatabase.families())
+        for family in PREFERRED_FONTS:
+            if family in available:
+                return family
+    except Exception:
+        pass
+    return QFont().defaultFamily()
+
+
 def main():
     parse_args()
     setup_high_dpi()
@@ -60,14 +95,16 @@ def main():
     app.setApplicationVersion(__version__)
 
     config = Config(APP_DIR)
+    config.load()
     logger = setup_logger(config)
     database = Database(config)
     platform_detector = PlatformDetector()
     theme_engine = ThemeEngine(app)
 
-    theme_engine.apply_theme("dark")
+    saved_theme = config.get("theme", "dark")
+    theme_engine.apply_theme(resolve_theme(app, saved_theme))
 
-    font = QFont("Segoe UI", 10)
+    font = QFont(pick_font_family(), 10)
     font.setHintingPreference(QFont.HintingPreference.PreferNoHinting)
     app.setFont(font)
 

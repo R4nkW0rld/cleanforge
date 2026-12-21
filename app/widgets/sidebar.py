@@ -1,18 +1,21 @@
-"""Modern sidebar navigation widget."""
-from PySide6.QtWidgets import (
-    QFrame, QVBoxLayout, QHBoxLayout, QLabel, QWidget, QSizePolicy, QPushButton
-)
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QFont
+"""Sidebar navigation with grouped sections and painted icons."""
 from typing import NamedTuple
 
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import (
+    QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget,
+)
+
 from app import __version__
+from app.widgets.common import repolish
+from app.widgets.icons import Icon, LogoMark
 
 
 class NavItem(NamedTuple):
     id: str
     label: str
     icon: str
+    group: str = ""
     badge: str = ""
 
 
@@ -23,71 +26,43 @@ class SidebarButton(QPushButton):
         super().__init__(parent)
         self.item = item
         self._active = False
-        self.setFixedHeight(44)
+        self.setObjectName("navItem")
+        self.setFixedHeight(32)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setAccessibleName(item.label)
 
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(12, 0, 12, 0)
+        layout.setContentsMargins(9, 0, 10, 0)
         layout.setSpacing(10)
 
-        self._icon_label = QLabel(item.icon)
-        self._icon_label.setFixedSize(24, 24)
-        self._icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._icon_label.setFont(QFont("Segoe UI Emoji", 14))
-        layout.addWidget(self._icon_label)
+        self._indicator = QFrame()
+        self._indicator.setObjectName("navIndicator")
+        self._indicator.setFixedSize(3, 16)
+        self._indicator.setVisible(False)
+        layout.addWidget(self._indicator)
+
+        self._icon = Icon(item.icon, 17, role="text_muted")
+        layout.addWidget(self._icon)
 
         self._text_label = QLabel(item.label)
-        self._text_label.setFont(QFont("Segoe UI", 12))
-        layout.addWidget(self._text_label)
-        layout.addStretch()
+        self._text_label.setObjectName("navText")
+        layout.addWidget(self._text_label, 1)
 
         if item.badge:
             badge = QLabel(item.badge)
-            badge.setStyleSheet("""
-                background: #FF4081;
-                color: #FFFFFF;
-                border-radius: 8px;
-                padding: 2px 8px;
-                font-size: 10px;
-                font-weight: 600;
-            """)
-            badge.setFixedHeight(18)
+            badge.setObjectName("badge")
+            badge.setProperty("tone", "accent")
             layout.addWidget(badge)
 
         self.clicked.connect(lambda: self.clicked_nav.emit(item.id))
-        self._update_style()
 
     def set_active(self, active: bool):
-        self._active = active
-        self._update_style()
-
-    def _update_style(self):
-        if self._active:
-            self.setStyleSheet("""
-                QPushButton {
-                    background: rgba(124, 77, 255, 0.15);
-                    border-left: 3px solid #7C4DFF;
-                    border-radius: 0px;
-                    color: #FFFFFF;
-                    text-align: left;
-                    padding-left: 9px;
-                }
-            """)
-        else:
-            self.setStyleSheet("""
-                QPushButton {
-                    background: transparent;
-                    border-left: 3px solid transparent;
-                    border-radius: 0px;
-                    color: #8B8FA3;
-                    text-align: left;
-                    padding-left: 9px;
-                }
-                QPushButton:hover {
-                    background: rgba(124, 77, 255, 0.08);
-                    color: #FFFFFF;
-                }
-            """)
+        self._active = bool(active)
+        self.setProperty("active", self._active)
+        self._indicator.setVisible(self._active)
+        self._icon.set_role("accent_text" if self._active else "text_muted")
+        repolish(self)
+        repolish(self._text_label)
 
 
 class SidebarNav(QFrame):
@@ -96,47 +71,99 @@ class SidebarNav(QFrame):
     def __init__(self, items: list[NavItem], parent=None):
         super().__init__(parent)
         self.setObjectName("sidebar")
-        self.setFixedWidth(240)
-        self._buttons: dict[str, SidebarButton] = {}
+        self.setFixedWidth(236)
+        self.buttons: dict[str, SidebarButton] = {}
+        self.group_labels: list[str] = []
         self._current_id = ""
 
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 16, 0, 16)
-        layout.setSpacing(2)
+        root = QVBoxLayout(self)
+        root.setContentsMargins(12, 16, 12, 10)
+        root.setSpacing(0)
 
-        brand = QHBoxLayout()
-        brand.setContentsMargins(20, 8, 20, 20)
-        brand_label = QLabel("\u2726 CF")
-        brand_label.setFont(QFont("Segoe UI", 18, QFont.Weight.Bold))
-        brand_label.setStyleSheet("color: #7C4DFF; background: transparent;")
-        brand.addWidget(brand_label)
-        name = QLabel("CleanForge")
-        name.setFont(QFont("Segoe UI", 14, QFont.Weight.DemiBold))
-        name.setStyleSheet("color: #FFFFFF; background: transparent;")
-        brand.addWidget(name)
-        brand.addStretch()
-        layout.addLayout(brand)
+        brand_row = QHBoxLayout()
+        brand_row.setContentsMargins(8, 0, 8, 12)
+        brand_row.setSpacing(10)
+        brand_row.addWidget(LogoMark(32))
+        brand_col = QVBoxLayout()
+        brand_col.setContentsMargins(0, 0, 0, 0)
+        brand_col.setSpacing(0)
+        brand_name = QLabel("CleanForge")
+        brand_name.setObjectName("brandName")
+        brand_col.addWidget(brand_name)
+        brand_tag = QLabel("SYSTEM OPTIMIZER")
+        brand_tag.setObjectName("brandTag")
+        brand_col.addWidget(brand_tag)
+        brand_row.addLayout(brand_col)
+        brand_row.addStretch(1)
+        root.addLayout(brand_row)
 
-        layout.addSpacing(8)
+        self._scroll = QScrollArea()
+        self._scroll.setObjectName("sidebarScroll")
+        self._scroll.setWidgetResizable(True)
+        self._scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self._scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
 
+        inner = QWidget()
+        inner.setObjectName("sidebarInner")
+        nav = QVBoxLayout(inner)
+        nav.setContentsMargins(0, 0, 2, 0)
+        nav.setSpacing(1)
+
+        last_group = None
         for item in items:
+            if item.group != last_group:
+                if last_group is not None:
+                    nav.addSpacing(6)
+                group_label = QLabel(item.group.upper())
+                group_label.setObjectName("sideGroupLabel")
+                group_label.setFixedHeight(20)
+                group_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+                nav.addWidget(group_label)
+                self.group_labels.append(item.group.upper())
+                last_group = item.group
+
             btn = SidebarButton(item)
             btn.clicked_nav.connect(self._on_nav)
-            layout.addWidget(btn)
-            self._buttons[item.id] = btn
+            nav.addWidget(btn)
+            self.buttons[item.id] = btn
 
-        layout.addStretch()
+        nav.addStretch(1)
+        self._scroll.setWidget(inner)
+        root.addWidget(self._scroll, 1)
 
-        version = QLabel(f"v{__version__}")
-        version.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        version.setStyleSheet("color: #4A4F63; font-size: 11px; background: transparent;")
-        layout.addWidget(version)
+        divider = QFrame()
+        divider.setObjectName("hDivider")
+        divider.setFixedHeight(1)
+        root.addWidget(divider)
+        root.addSpacing(10)
+
+        footer = QHBoxLayout()
+        footer.setContentsMargins(8, 0, 8, 0)
+        footer.setSpacing(8)
+        dot = QFrame()
+        dot.setObjectName("statusDot")
+        dot.setFixedSize(7, 7)
+        footer.addWidget(dot)
+        status = QLabel("System ready")
+        status.setObjectName("sideStatus")
+        footer.addWidget(status)
+        footer.addStretch(1)
+        self.version_label = QLabel(f"v{__version__}")
+        self.version_label.setObjectName("sideVersion")
+        footer.addWidget(self.version_label)
+        root.addLayout(footer)
+
+    @property
+    def current_page(self) -> str:
+        return self._current_id
 
     def _on_nav(self, page_id: str):
-        for bid, btn in self._buttons.items():
-            btn.set_active(bid == page_id)
         self._current_id = page_id
+        for bid, btn in self.buttons.items():
+            btn.set_active(bid == page_id)
         self.page_changed.emit(page_id)
 
     def set_active_page(self, page_id: str):
-        self._on_nav(page_id)
+        if page_id in self.buttons:
+            self._on_nav(page_id)

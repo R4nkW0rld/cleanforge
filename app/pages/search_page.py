@@ -1,68 +1,88 @@
 """Search page."""
-from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QComboBox,
-    QTreeWidget, QTreeWidgetItem, QPushButton
-)
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QFont
+from PySide6.QtWidgets import (
+    QHBoxLayout, QHeaderView, QLabel, QPushButton, QStackedWidget,
+)
 
-from app.pages.dashboard import BasePage
+from app.pages.base_page import BasePage
+from app.widgets.buttons import AppButton
+from app.widgets.cards import Card
+from app.widgets.common import EmptyState, SearchField, StyledTree
 
 
 class SearchPage(BasePage):
+    PRESETS = ["*.tmp", "*.cache", "*.log", "*.bak", "*.old", "*.dmp"]
+
     def __init__(self, config, database, platform_detector, parent=None):
-        super().__init__(config, database, platform_detector, parent)
+        super().__init__(config, database, platform_detector, parent, scrollable=True)
+        self.preset_buttons = []
         self._setup_ui()
 
     def _setup_ui(self):
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(28, 20, 28, 28)
-        layout.setSpacing(20)
+        toolbar = Card(card_id="toolbarCard", margins=(16, 14, 16, 14), spacing=12)
 
-        title = QLabel("Search")
-        title.setObjectName("title")
-        title.setFont(QFont("Segoe UI", 22, QFont.Weight.Bold))
-        layout.addWidget(title)
-
-        desc = QLabel("Search for specific file types: .tmp, .cache, .log, .bak, .old, .dmp")
-        desc.setObjectName("subtitle")
-        layout.addWidget(desc)
-
+        self.search_input = SearchField("Enter pattern (e.g. *.tmp, *.cache)...")
+        self.search_input.setMinimumHeight(38)
+        self.search_input.returnPressed.connect(self._on_search)
         search_row = QHBoxLayout()
-        search_row.setSpacing(12)
+        search_row.setContentsMargins(0, 0, 0, 0)
+        search_row.setSpacing(10)
+        search_row.addWidget(self.search_input, 1)
+        self.search_btn = AppButton("Search", icon_name="search", variant="primary")
+        self.search_btn.clicked.connect(self._on_search)
+        search_row.addWidget(self.search_btn)
+        toolbar.body.addLayout(search_row)
 
-        self.search_input = QLineEdit()
-        self.search_input.setPlaceholderText("Enter pattern (e.g. *.tmp, *.cache)...")
-        self.search_input.setFixedWidth(400)
-        search_row.addWidget(self.search_input)
-
-        search_btn = QPushButton("Search")
-        search_btn.setObjectName("primaryBtn")
-        search_btn.setMinimumSize(120, 40)
-        search_row.addWidget(search_btn)
-        search_row.addStretch()
-        layout.addLayout(search_row)
-
-        presets = QHBoxLayout()
-        presets.setSpacing(8)
-        for preset in ["*.tmp", "*.cache", "*.log", "*.bak", "*.old", "*.dmp"]:
+        presets_row = QHBoxLayout()
+        presets_row.setContentsMargins(0, 0, 0, 0)
+        presets_row.setSpacing(8)
+        preset_label = QLabel("PRESETS")
+        preset_label.setObjectName("metricLabel")
+        presets_row.addWidget(preset_label)
+        for preset in self.PRESETS:
             btn = QPushButton(preset)
-            btn.setFixedHeight(32)
+            btn.setObjectName("presetChip")
+            btn.setFixedHeight(28)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
-            btn.clicked.connect(lambda checked, p=preset: self.search_input.setText(p))
-            presets.addWidget(btn)
-        presets.addStretch()
-        layout.addLayout(presets)
+            btn.clicked.connect(lambda checked=False, p=preset: self.search_input.setText(p))
+            presets_row.addWidget(btn)
+            self.preset_buttons.append(btn)
+        presets_row.addStretch(1)
+        toolbar.body.addLayout(presets_row)
+        self.content.addWidget(toolbar)
 
-        self.tree = QTreeWidget()
-        self.tree.setHeaderLabels(["File", "Size", "Location", "Modified"])
-        self.tree.setAlternatingRowColors(True)
-        self.tree.setRootIsDecorated(False)
-        layout.addWidget(self.tree, 1)
+        self.tree = StyledTree(["File", "Size", "Location", "Modified"])
+        self.tree.setMinimumHeight(320)
+        header = self.tree.header()
+        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        for col in (1, 2, 3):
+            header.setSectionResizeMode(col, QHeaderView.ResizeMode.ResizeToContents)
+        self.tree_card = Card(margins=(14, 12, 14, 12), spacing=0)
+        self.tree_card.body.addWidget(self.tree)
+
+        self.empty_state = EmptyState(
+            "search",
+            "Start with a pattern",
+            "Choose a preset or enter a file pattern such as *.tmp to find leftover files.",
+        )
+        self.results_stack = QStackedWidget()
+        self.results_stack.setMinimumHeight(320)
+        self.results_stack.addWidget(self.empty_state)
+        self.results_stack.addWidget(self.tree_card)
+        self.results_stack.setCurrentWidget(self.empty_state)
+        self.content.addWidget(self.results_stack)
 
         self.status_label = QLabel("Enter a search pattern to begin")
-        self.status_label.setObjectName("subtitle")
-        layout.addWidget(self.status_label)
+        self.status_label.setObjectName("caption")
+        self.content.addWidget(self.status_label)
+        self.content.addStretch(1)
+
+    def _on_search(self):
+        pattern = self.search_input.text().strip()
+        if not pattern:
+            self.status_label.setText("Enter a search pattern to begin")
+            return
+        self.status_label.setText(f"Searching for {pattern}...")
 
     def on_activate(self):
         pass

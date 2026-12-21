@@ -1,101 +1,119 @@
 """AI Assistant page - offline rule-based insights."""
-from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QFrame, QScrollArea
-)
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QFont
+from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QVBoxLayout
 
-from app.pages.dashboard import BasePage
+from app.pages.base_page import BasePage
+from app.widgets.cards import Card
+from app.widgets.common import Badge, make_section_header
+from app.widgets.icons import IconTile
+
+
+INSIGHTS = [
+    (
+        "Storage Analysis",
+        "Your Downloads folder contains approximately 15GB of data. "
+        "Consider reviewing old installers and archives.",
+        "files", "accent", "Review", "accent",
+    ),
+    (
+        "Cache Cleanup",
+        "Browser caches may be using 2-4GB of space. "
+        "Clearing Chrome cache could recover significant storage.",
+        "globe", "accent2", "Optimize", "info",
+    ),
+    (
+        "Duplicate Files",
+        "You may have duplicate files in your home directory. "
+        "Run the Duplicate Finder to identify and remove them.",
+        "duplicates", "cyan", "Check", "cyan",
+    ),
+    (
+        "System Health",
+        "Your RAM usage is elevated. Consider closing unused "
+        "applications or upgrading memory if persistent.",
+        "monitor", "warning", "Monitor", "warning",
+    ),
+    (
+        "Maintenance",
+        "Log files older than 30 days can be safely removed. "
+        "Set up auto-clean rules for regular maintenance.",
+        "trash", "success", "Plan", "success",
+    ),
+    (
+        "Security",
+        "Check for pending OS updates and verify disk encryption "
+        "status in the Security Dashboard.",
+        "lock", "pink", "Review", "danger",
+    ),
+]
 
 
 class AIAssistantPage(BasePage):
     def __init__(self, config, database, platform_detector, parent=None):
-        super().__init__(config, database, platform_detector, parent)
+        super().__init__(config, database, platform_detector, parent, scrollable=True)
+        self.insight_cards = []
         self._setup_ui()
 
     def _setup_ui(self):
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(28, 20, 28, 28)
-        layout.setSpacing(20)
+        self.mode_badge = Badge("Offline mode", "cyan")
+        self.content.addWidget(make_section_header(
+            "Offline Insights",
+            "Rule-based observations about your system. No data leaves your machine.",
+            self.mode_badge,
+        ))
 
-        header_row = QHBoxLayout()
-        title = QLabel("AI Assistant")
-        title.setObjectName("title")
-        title.setFont(QFont("Segoe UI", 22, QFont.Weight.Bold))
-        header_row.addWidget(title)
-        header_row.addStretch()
+        banner = Card(card_id="accentCard", margins=(18, 14, 18, 14), spacing=0)
+        banner_row = QHBoxLayout()
+        banner_row.setContentsMargins(0, 0, 0, 0)
+        banner_row.setSpacing(12)
+        banner_row.addWidget(IconTile("ai", role="accent", size=40, icon_size=20))
+        banner_col = QVBoxLayout()
+        banner_col.setContentsMargins(0, 0, 0, 0)
+        banner_col.setSpacing(2)
+        banner_title = QLabel("Local analysis")
+        banner_title.setObjectName("sectionTitle")
+        banner_col.addWidget(banner_title)
+        banner_desc = QLabel(
+            "Insights are generated locally from simple rules and system observations.")
+        banner_desc.setObjectName("caption")
+        banner_desc.setWordWrap(True)
+        banner_col.addWidget(banner_desc)
+        banner_row.addLayout(banner_col, 1)
+        banner_row.addWidget(Badge("Private by design", "accent"))
+        banner.body.addLayout(banner_row)
+        self.content.addWidget(banner)
 
-        badge = QLabel("\U0001F916 Offline Mode")
-        badge.setStyleSheet("""
-            background: rgba(0, 229, 255, 0.1);
-            color: #00E5FF;
-            border: 1px solid rgba(0, 229, 255, 0.3);
-            border-radius: 12px;
-            padding: 6px 14px;
-            font-size: 12px;
-            font-weight: 600;
-        """)
-        header_row.addWidget(badge)
-        layout.addLayout(header_row)
+        insights_grid = QGridLayout()
+        insights_grid.setContentsMargins(0, 0, 0, 0)
+        insights_grid.setHorizontalSpacing(14)
+        insights_grid.setVerticalSpacing(14)
 
-        desc = QLabel("AI-powered insights about your system. Runs offline using rule-based analysis.")
-        desc.setObjectName("subtitle")
-        layout.addWidget(desc)
+        for index, (title_text, body, icon_name, accent, badge_text, tone) in enumerate(INSIGHTS):
+            card = Card(margins=(18, 14, 18, 14), spacing=8)
+            card.setMinimumHeight(140)
+            top = QHBoxLayout()
+            top.setContentsMargins(0, 0, 0, 0)
+            top.setSpacing(10)
+            top.addWidget(IconTile(icon_name, role=accent, size=38, icon_size=19))
+            title = QLabel(title_text)
+            title.setObjectName("cardTitle")
+            top.addWidget(title, 0, Qt.AlignmentFlag.AlignVCenter)
+            top.addStretch(1)
+            top.addWidget(Badge(badge_text, tone), 0, Qt.AlignmentFlag.AlignVCenter)
+            card.body.addLayout(top)
 
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setStyleSheet("QScrollArea { border: none; background: transparent; }")
+            desc = QLabel(body)
+            desc.setObjectName("cardSubtitle")
+            desc.setWordWrap(True)
+            card.body.addWidget(desc)
+            card.body.addStretch(1)
 
-        container = QWidget()
-        container.setStyleSheet("background: transparent;")
-        insights_layout = QVBoxLayout(container)
-        insights_layout.setSpacing(12)
+            self.insight_cards.append(card)
+            insights_grid.addWidget(card, index // 2, index % 2)
+            insights_grid.setColumnStretch(index % 2, 1)
 
-        insights = [
-            ("Storage Analysis", "Your Downloads folder contains approximately 15GB of data. "
-             "Consider reviewing old installers and archives.", "#7C4DFF", "\U0001F4C1"),
-            ("Cache Cleanup", "Browser caches may be using 2-4GB of space. "
-             "Clearing Chrome cache could recover significant storage.", "#448AFF", "\U0001F310"),
-            ("Duplicate Files", "You may have duplicate files in your home directory. "
-             "Run the Duplicate Finder to identify and remove them.", "#00E5FF", "\U0001F501"),
-            ("System Health", "Your RAM usage is elevated. Consider closing unused "
-             "applications or upgrading memory if persistent.", "#FFD740", "\U0001F4BB"),
-            ("Maintenance", "Log files older than 30 days can be safely removed. "
-             "Set up auto-clean rules for regular maintenance.", "#00E676", "\U0001F5C4"),
-            ("Security", "Check for pending OS updates and verify disk encryption "
-             "status in the Security Dashboard.", "#FF4081", "\U0001F512"),
-        ]
-
-        for title_text, body, color, icon in insights:
-            card = QFrame()
-            card.setObjectName("glassCard")
-            card_layout = QHBoxLayout(card)
-            card_layout.setContentsMargins(20, 16, 20, 16)
-            card_layout.setSpacing(16)
-
-            icon_label = QLabel(icon)
-            icon_label.setFont(QFont("Segoe UI Emoji", 22))
-            icon_label.setFixedSize(44, 44)
-            icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            icon_label.setStyleSheet(f"background: {color}22; border-radius: 12px;")
-            card_layout.addWidget(icon_label)
-
-            text_col = QVBoxLayout()
-            t = QLabel(title_text)
-            t.setObjectName("sectionTitle")
-            t.setFont(QFont("Segoe UI", 14, QFont.Weight.DemiBold))
-            text_col.addWidget(t)
-            b = QLabel(body)
-            b.setObjectName("subtitle")
-            b.setWordWrap(True)
-            text_col.addWidget(b)
-            card_layout.addLayout(text_col, 1)
-
-            insights_layout.addWidget(card)
-
-        insights_layout.addStretch()
-        scroll.setWidget(container)
-        layout.addWidget(scroll, 1)
+        self.content.addLayout(insights_grid)
+        self.content.addStretch(1)
 
     def on_activate(self):
         pass

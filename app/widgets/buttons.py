@@ -1,87 +1,85 @@
-"""Modern button widgets."""
-from PySide6.QtWidgets import QPushButton, QWidget
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QFont
+"""Button widgets built on the CleanForge design system."""
+from PySide6.QtCore import QSize, Qt
+from PySide6.QtWidgets import QPushButton
+
+from app.themes.tokens import theme_bus
+from app.widgets.icons import render_icon
+
+_VARIANT_ROLE = {
+    "primary": "on_accent",
+    "secondary": "text",
+    "ghost": "text_secondary",
+    "danger": "danger",
+    "soft": "accent_text",
+}
 
 
-class GradientButton(QPushButton):
-    def __init__(self, text: str, color1: str = "#7C4DFF", color2: str = "#448AFF",
-                 parent=None):
+class AppButton(QPushButton):
+    def __init__(self, text: str, icon_name: str | None = None,
+                 variant: str = "secondary", parent=None):
         super().__init__(text, parent)
-        self._color1 = color1
-        self._color2 = color2
-        self.setObjectName("primaryBtn")
+        self._icon_name = icon_name
+        self._variant = variant
+        self._hovered = False
+        self.setObjectName("appBtn")
+        self.setProperty("variant", variant)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setMinimumHeight(44)
-        self.setFont(QFont("Segoe UI", 13, QFont.Weight.DemiBold))
-        self.setStyleSheet(f"""
-            QPushButton {{
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
-                    stop:0 {color1}, stop:1 {color2});
-                border: none;
-                color: #FFFFFF;
-                font-weight: 600;
-                border-radius: 12px;
-                padding: 12px 32px;
-                font-size: 13px;
-            }}
-            QPushButton:hover {{
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
-                    stop:0 {color1}CC, stop:1 {color2}CC);
-            }}
-            QPushButton:pressed {{
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
-                    stop:0 {color1}AA, stop:1 {color2}AA);
-            }}
-        """)
+        self.setMinimumHeight(38)
+        if icon_name:
+            self.setIconSize(QSize(16, 16))
+            self._refresh_icon()
+        theme_bus.changed.connect(self._refresh_icon)
+
+    def _icon_role(self) -> str:
+        if self._variant == "danger" and self._hovered:
+            return "on_accent"
+        return _VARIANT_ROLE.get(self._variant, "text")
+
+    def _refresh_icon(self, *_args):
+        if not self._icon_name:
+            return
+        color = theme_bus.color(self._icon_role())
+        self.setIcon(render_icon(self._icon_name, color, 16))
+
+    def enterEvent(self, event):
+        self._hovered = True
+        self._refresh_icon()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event):
+        self._hovered = False
+        self._refresh_icon()
+        super().leaveEvent(event)
+
+
+class GradientButton(AppButton):
+    """Backward-compatible primary gradient button."""
+
+    def __init__(self, text: str, color1: str = "#7C5CFF", color2: str = "#3B82F6",
+                 parent=None):
+        super().__init__(text, variant="primary", parent=parent)
+        self.setMinimumHeight(40)
 
 
 class IconButton(QPushButton):
-    def __init__(self, icon_text: str, tooltip: str = "", size: int = 40, parent=None):
-        super().__init__(icon_text, parent)
+    def __init__(self, icon_name: str, tooltip: str = "", size: int = 34, parent=None):
+        super().__init__(parent)
+        self._icon_name = icon_name
+        self.setObjectName("iconBtn")
         self.setFixedSize(size, size)
+        self.setIconSize(QSize(int(size * 0.5), int(size * 0.5)))
         self.setToolTip(tooltip)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setStyleSheet(f"""
-            QPushButton {{
-                background: transparent;
-                border: 1px solid transparent;
-                border-radius: {size // 2}px;
-                font-size: {size // 2}px;
-                color: #8B8FA3;
-            }}
-            QPushButton:hover {{
-                background: rgba(124, 77, 255, 0.1);
-                border-color: rgba(124, 77, 255, 0.2);
-                color: #FFFFFF;
-            }}
-            QPushButton:pressed {{
-                background: rgba(124, 77, 255, 0.2);
-            }}
-        """)
+        self._refresh_icon()
+        theme_bus.changed.connect(self._refresh_icon)
+
+    def _refresh_icon(self, *_args):
+        self.setIcon(render_icon(self._icon_name, theme_bus.color("text_secondary"),
+                                 int(self.width() * 0.5)))
 
 
-class PillButton(QPushButton):
-    def __init__(self, text: str, accent_color: str = "#7C4DFF", parent=None):
-        super().__init__(text, parent)
-        self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setFixedHeight(36)
-        self.setStyleSheet(f"""
-            QPushButton {{
-                background: {accent_color}22;
-                border: 1px solid {accent_color}44;
-                color: {accent_color};
-                border-radius: 18px;
-                padding: 6px 20px;
-                font-size: 12px;
-                font-weight: 600;
-            }}
-            QPushButton:hover {{
-                background: {accent_color}33;
-                border-color: {accent_color}66;
-            }}
-            QPushButton:pressed {{
-                background: {accent_color};
-                color: #FFFFFF;
-            }}
-        """)
+class PillButton(AppButton):
+    """Small soft-accent action button."""
+
+    def __init__(self, text: str, accent_color: str = "#7C5CFF", parent=None):
+        super().__init__(text, variant="soft", parent=parent)
