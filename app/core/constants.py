@@ -3,7 +3,7 @@ from enum import Enum, auto
 from pathlib import Path
 
 
-APP_NAME = "CleanForge AI"
+APP_NAME = "CleanForge"
 APP_VERSION = "1.0.0"
 APP_AUTHOR = "CleanForge"
 

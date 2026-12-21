@@ -24,7 +24,7 @@ COMMANDS = [
     ("Search", "search", "search"),
     ("Reports", "reports", "reports"),
     ("Timeline", "timeline", "timeline"),
-    ("AI Assistant", "ai_assistant", "ai"),
+    ("Assistant", "ai_assistant", "ai"),
     ("Security", "security", "security"),
     ("Settings", "settings", "settings"),
 ]

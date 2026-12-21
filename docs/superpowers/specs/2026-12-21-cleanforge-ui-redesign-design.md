@@ -41,7 +41,7 @@ Replace the inconsistent, emoji-driven, dark-only UI with a cleaner, cohesive, h
 - **Smart Cleaner**: toggle list of categories with selection count and footer action bar.
 - **Monitor**: metric cards with usage bars + process table.
 - **Disk Analyzer, Duplicates, Large Files, App Analyzer, Downloads, Search**: toolbar/filter cards, styled tables, empty/status states.
-- **Reports, Timeline, AI Assistant, Security**: richer cards/grids, status pills, timeline populated from history when available.
+- **Reports, Timeline, Assistant, Security**: richer cards/grids, status pills, timeline populated from history when available.
 - **Settings**: grouped settings cards with toggles, selects, sliders; theme selector applies instantly and persists.
 
 ## Verification

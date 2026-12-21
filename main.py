@@ -1,4 +1,4 @@
-"""CleanForge AI - Modern Desktop System Optimizer"""
+"""CleanForge - Modern Desktop System Optimizer"""
 import sys
 import os
 import argparse
@@ -41,7 +41,7 @@ def setup_high_dpi():
 def parse_args():
     parser = argparse.ArgumentParser(
         prog="cleanforge",
-        description="CleanForge AI - Modern Desktop System Optimizer",
+        description="CleanForge - Modern Desktop System Optimizer",
     )
     parser.add_argument(
         "-v", "--version",
@@ -90,7 +90,7 @@ def main():
     parse_args()
     setup_high_dpi()
     app = QApplication(sys.argv)
-    app.setApplicationName("CleanForge AI")
+    app.setApplicationName("CleanForge")
     app.setOrganizationName("CleanForge")
     app.setApplicationVersion(__version__)
 

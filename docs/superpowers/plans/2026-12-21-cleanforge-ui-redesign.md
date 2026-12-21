@@ -64,7 +64,7 @@
 **Files:** rebuild all remaining `app/pages/*.py` except base/dashboard/monitor; test `app/tests/test_pages.py`.
 
 - [ ] Write failing smoke/behavior tests for every page (construct under MainWindow, no top-level duplicate title, cleaner toggle count, settings theme apply, timeline history).
-- [ ] Rebuild Scanner, Cleaner, Disk Analyzer, Duplicates, Large Files, App Analyzer, Downloads, Search, Reports, Timeline, AI Assistant, Security, Settings.
+- [ ] Rebuild Scanner, Cleaner, Disk Analyzer, Duplicates, Large Files, App Analyzer, Downloads, Search, Reports, Timeline, Assistant, Security, Settings.
 - [ ] Run pytest app/tests/test_pages.py.
 
 ### Task 6: App entry, screenshots, final verification

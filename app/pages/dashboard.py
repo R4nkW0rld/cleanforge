@@ -90,7 +90,7 @@ class DashboardPage(BasePage):
         self.content.addLayout(actions_grid)
 
         rec_header = make_section_header(
-            "AI Recommendations", "Suggestions based on your current system state",
+            "Recommendations", "Suggestions based on your current system state",
             Badge("4 insights", "accent"))
         self.content.addWidget(rec_header)
 

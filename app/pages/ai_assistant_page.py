@@ -1,4 +1,4 @@
-"""AI Assistant page - offline rule-based insights."""
+"""Assistant page - offline rule-based insights."""
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QVBoxLayout
 

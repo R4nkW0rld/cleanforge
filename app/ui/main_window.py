@@ -29,7 +29,7 @@ NAVIGATION_ITEMS = [
     NavItem("search", "Search", "search", "Insights"),
     NavItem("reports", "Reports", "reports", "Insights"),
     NavItem("timeline", "Timeline", "timeline", "Insights"),
-    NavItem("ai_assistant", "AI Assistant", "ai", "Insights"),
+    NavItem("ai_assistant", "Assistant", "ai", "Insights"),
     NavItem("security", "Security", "security", "Insights"),
     NavItem("settings", "Settings", "settings", "Settings"),
 ]
@@ -47,7 +47,7 @@ PAGE_META = {
     "search": ("Search", "Find temporary and leftover file types by pattern"),
     "reports": ("Reports", "Generate reports from scans, cleanups and system health"),
     "timeline": ("Timeline", "Track cleaning history, recovered storage and milestones"),
-    "ai_assistant": ("AI Assistant", "Offline, rule-based system insights and suggestions"),
+    "ai_assistant": ("Assistant", "Offline, rule-based system insights and suggestions"),
     "security": ("Security", "Check your system security posture at a glance"),
     "settings": ("Settings", "Appearance, scan and performance preferences"),
 }
@@ -62,7 +62,7 @@ class MainWindow(QMainWindow):
         self.theme_engine = theme_engine
         self.app_dir = app_dir
 
-        self.setWindowTitle("CleanForge AI")
+        self.setWindowTitle("CleanForge")
         self.setMinimumSize(1100, 720)
         self.resize(
             self.config.get("window_width", 1280),
@@ -243,7 +243,7 @@ class MainWindow(QMainWindow):
         row.addWidget(self.status_label)
         status.addWidget(left, 1)
 
-        version = QLabel(f"CleanForge AI  ·  v{__version__}")
+        version = QLabel(f"CleanForge  ·  v{__version__}")
         version.setObjectName("statusLabel")
         status.addPermanentWidget(version)
 
