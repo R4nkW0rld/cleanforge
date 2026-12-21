@@ -1,6 +1,6 @@
-# CleanForge AI - Modern Desktop System Optimizer
+# CleanForge - Modern Desktop System Optimizer
 
-A powerful, modern desktop system optimizer built with Python and PySide6. CleanForge AI provides intelligent system cleaning, optimization, and monitoring capabilities with a sleek dark-themed user interface.
+A powerful, modern desktop system optimizer built with Python and PySide6. CleanForge  provides intelligent system cleaning, optimization, and monitoring capabilities with a sleek dark-themed user interface.
 
 ## Features
 
